@@ -1,0 +1,22 @@
+{
+  "project": "Atlas Portal · Fictional demo",
+  "scope": "Training environment only — portal.example.test",
+  "findings": [
+    {
+      "title": "Build identifier in response headers",
+      "severity": "Info",
+      "asset": "Public home page",
+      "impact": "The response exposes an internal build label.",
+      "evidence": "X-Build: demo-42",
+      "remediation": "Remove internal build labels from public responses."
+    },
+    {
+      "title": "Private documents visible across teams",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:L/A:N",
+      "asset": "Document preview",
+      "impact": "A team member could read and annotate another team’s confidential drafts.",
+      "evidence": "Test account: Team Blue\nDocument owner: Team Red\nAuthorization: Bearer synthetic-only\nObserved: preview and annotation enabled\nExpected: access denied",
+      "remediation": "Check team membership before serving previews or saving annotations. Add a cross-team regression test."
+    }
+  ]
+}
