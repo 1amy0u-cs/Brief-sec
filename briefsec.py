@@ -1,4 +1,4 @@
-"""BriefSec 0.3.0 — offline assessment reporting."""
+"""BriefSec 0.4.0 — offline assessment reporting."""
 from scoring import base
 import argparse
 import json
@@ -107,6 +107,10 @@ def report(data, summary=False, template="technical"):
 
 def export(source, output, summary=False, template="technical"):
     data = json.loads(Path(source).read_text(encoding="utf-8-sig"))
+    export_data(data, output, summary, template)
+
+
+def export_data(data, output, summary=False, template="technical"):
     output = Path(output)
     if output.suffix.lower() == ".docx":
         from word_report import render

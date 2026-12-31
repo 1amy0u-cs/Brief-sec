@@ -26,12 +26,20 @@ account and expected behavior. Leadership sees the impact and recommended fix.
 | Technical with --summary | Yes | Yes | No |
 | Executive | Yes | No | No |
 
-## Desktop and Word (v0.3.0)
+## Desktop editor (v0.4.0)
 
-Run the desktop exporter with `python3 desktop.py`. Choose a JSON file,
-audience and format, then save to a **new** filename. On Debian or Kali,
-install `python3-tk` if Tkinter is missing. The desktop app is an exporter.
-Edit the source JSON in your preferred editor.
+Run `python3 desktop.py`. On Debian or Kali install `python3-tk` if needed.
+
+1. Enter a project name and scope, or open the fictional example JSON.
+2. Select **Add finding**. Fill in all five fields. Choose a severity or paste
+   a CVSS 3.1 Base vector for a live score. Select **Apply finding**.
+3. Double-click a row to edit it. Deleting a row renumbers later findings.
+4. Choose **Save copy** to keep a new project JSON outside your repository.
+   This file includes raw, unmasked evidence. Existing files are never overwritten.
+5. Choose Technical, Without evidence, or Executive and export HTML or DOCX.
+   Export uses current edits but does not save the project. Review before sharing.
+
+## Editable Word output
 
 For editable Word output, install the optional dependency in a virtual environment.
 
