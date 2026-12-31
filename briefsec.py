@@ -1,4 +1,4 @@
-"""BriefSec 0.2.0 — offline assessment reporting."""
+"""BriefSec 0.3.0 — offline assessment reporting."""
 from scoring import base
 import argparse
 import json
@@ -40,10 +40,14 @@ def redact(value):
                   r"\1[REDACTED]", value)
 
 
-def report(data, summary=False, template="technical"):
+def prepare(data, summary=False, template="technical"):
     def clean(value):
-        return escape(redact(value))
+        if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", value):
+            raise ValueError("Unsupported control character")
+        return redact(value)
 
+    if template not in ("technical", "executive"):
+        raise ValueError("Unknown template")
     title = clean(field(data, "project"))
     scope = clean(field(data, "scope"))
     rows = data.get("findings")
@@ -59,7 +63,7 @@ def report(data, summary=False, template="technical"):
                 score, level = base(vector)
                 if "severity" in row and field(row, "severity").title() != level:
                     raise ValueError("Severity conflicts with CVSS")
-                rating = f"<p><strong>CVSS {score:.1f}</strong> · {escape(vector)}</p>"
+                rating = f"CVSS {score:.1f} · {vector}"
             else:
                 level = field(row, "severity").title()
             if level not in LEVELS:
@@ -68,22 +72,51 @@ def report(data, summary=False, template="technical"):
         except ValueError as error:
             raise ValueError(f"Finding {i}: {error}") from error
         counts[level] += 1
-        proof = "" if summary else f"<h3>Evidence</h3><pre>{evidence}</pre>"
-        card = (f"<article><small>F-{i:03} / {level}</small><h2>{name}</h2>"
-                f"{rating}<p>{asset}</p><h3>Impact</h3><p>{impact}</p>{proof}"
-                f"<h3>Remediation</h3><p>{fix}</p></article>")
-        if template == "executive":
-            card = (f"<article><small>F-{i:03} / {level}</small><h2>{name}</h2>"
-                    f"<p>{impact}</p><h3>Recommended action</h3><p>{fix}</p></article>")
-        cards.append((LEVELS.index(level), i, card))
+        sections = {}
+        if template == "technical":
+            sections["Asset"] = asset
+            if rating:
+                sections["Rating"] = rating
+        sections["Impact"] = impact
+        if not summary and template == "technical":
+            sections["Evidence"] = evidence
+        sections["Recommended action" if template == "executive" else "Remediation"] = fix
+        cards.append((LEVELS.index(level), i, level, name, sections))
+    return title, scope, counts, sorted(cards)
+
+
+def report(data, summary=False, template="technical"):
+    title, scope, counts, findings = prepare(data, summary, template)
+    title, scope = escape(title), escape(scope)
+    cards = []
+    for _, i, level, name, sections in findings:
+        card = f"<article><small>F-{i:03} / {level}</small><h2>{escape(name)}</h2>"
+        for label, value in sections.items():
+            tag = "pre" if label == "Evidence" else "p"
+            card += f"<h3>{label}</h3><{tag}>{escape(value)}</{tag}>"
+        cards.append(card + "</article>")
     colors = ("#962540", "#bc4833", "#966100", "#2268a0", "#536579")
     stats = "".join(f'<div style="color:{color}">{level}<b>{counts[level]}</b></div>'
                     for level, color in zip(LEVELS, colors))
     summary = summary or template == "executive"
     mode = "Evidence omitted" if summary else "Includes evidence"
     return (HEAD + f"<header><small>BriefSec / {template.title()} assessment</small><h1>{title}</h1>"
-            f"<p>{scope}</p></header><nav>{stats}</nav><p>{len(rows)} findings · {mode}</p>"
-            + "".join(c for _, _, c in sorted(cards)) + "</body></html>")
+            f"<p>{scope}</p></header><nav>{stats}</nav><p>{len(cards)} findings · {mode}</p>"
+            + "".join(cards) + "</body></html>")
+
+
+def export(source, output, summary=False, template="technical"):
+    data = json.loads(Path(source).read_text(encoding="utf-8-sig"))
+    output = Path(output)
+    if output.suffix.lower() == ".docx":
+        from word_report import render
+        payload = render(prepare(data, summary, template), template, summary)
+    elif output.suffix.lower() in (".htm", ".html"):
+        payload = report(data, summary, template).encode("utf-8")
+    else:
+        raise ValueError("Choose an .html or .docx filename")
+    with output.open("xb") as stream:
+        stream.write(payload)
 
 
 def main():
@@ -94,9 +127,7 @@ def main():
     parser.add_argument("--template", choices=["executive", "technical"], default="technical")
     args = parser.parse_args()
     try:
-        html = report(json.loads(args.source.read_text(encoding="utf-8")), args.summary, args.template)
-        with args.output.open("x", encoding="utf-8") as out:
-            out.write(html)
+        export(args.source, args.output, args.summary, args.template)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 
